@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Derrick.ke - Premium Bot Suite</title>
+<script src="https://cdn.tailwindcss.com"></script></head>
+<body class="bg-slate-950 text-white font-sans">
+<header class="flex justify-between items-center p-4 border-b border-slate-800 sticky top-0 bg-slate-950">
+<div class="font-black text-xl">DERRICK<span class="text-red-500">.KE</span></div>
+<a href="https://oauth.deriv.com/oauth2/authorize?app_id=1089" class="bg-red-600 px-4 py-2 rounded-full font-bold">Login with Deriv</a>
+</header>
+
+<section class="text-center p-8">
+<h1 class="text-4xl font-black">Premium Bot Suite</h1>
+<p class="text-slate-400 mt-2">Free Bots • Bulk Trader • Copy Trading • Live Charts</p>
+<div id="status" class="mt-4 text-yellow-400 font-bold">Connecting...</div>
+<div class="text-6xl font-black mt-4" id="price">---</div>
+<div class="text-slate-400">Volatility 100 Index</div>
+<div class="text-2xl mt-2">Last Digit: <b id="digit" class="text-red-500">-</b></div>
+</section>
+
+<section class="p-4 grid grid-cols-5 gap-2" id="digits"></section>
+
+<section class="p-4">
+<h2 class="text-2xl font-black mb-3">Digit Analysis</h2>
+<div class="bg-slate-900 rounded-2xl p-4">
+<p>Even: <b id="even">0%</b> &nbsp; Odd: <b id="odd">0%</b></p>
+<p class="mt-2">Over 5: <b id="over">0%</b> &nbsp; Under 5: <b id="under">0%</b></p>
+<p class="mt-2">Signal: <b id="signal" class="text-green-400">Waiting for ticks...</b></p>
+<button onclick="start()" class="w-full bg-red-600 py-3 rounded-xl font-black mt-4">START ANALYSIS</button>
+</div></section>
+
+<section class="p-4 grid gap-3">
+<h2 class="text-2xl font-black">Free Bots</h2>
+<div class="bg-slate-900 p-4 rounded-2xl"><b>Even / Odd Bot</b><p class="text-slate-400">Auto digit prediction</p></div>
+<div class="bg-slate-900 p-4 rounded-2xl"><b>Over / Under Bot</b><p class="text-slate-400">Barrier 5 strategy</p></div>
+<div class="bg-slate-900 p-4 rounded-2xl"><b>Matches / Differs Bot</b><p class="text-slate-400">Least digit strategy</p></div>
+<div class="bg-slate-900 p-4 rounded-2xl"><b>Bulk Trader</b><p class="text-slate-400">Trade multiple accounts</p></div>
+<div class="bg-slate-900 p-4 rounded-2xl"><b>Copy Trading</b><p class="text-slate-400">Copy master trader</p></div>
+</section>
+
+<footer class="text-center text-slate-500 p-6">Derrick.ke © 2026<br>Trading involves risk.</footer>
+
+<script>
+let counts=Array(10).fill(0),total=0,running=false,ws;
+const box=document.getElementById('digits');
+for(let i=0;i<10;i++)box.innerHTML+=`<div class="bg-slate-900 rounded-xl p-3 text-center"><div class="text-2xl font-black">${i}</div><div id="c${i}" class="text-red-400 text-sm">0%</div></div>`;
+function connect(){
+ ws=new WebSocket('wss://ws.derivws.com/websockets/v3?app_id=1089');
+ ws.onopen=()=>{status.textContent='● Connected';status.className='mt-4 text-green-400 font-bold';
+ ws.send(JSON.stringify({ticks:'R_100',subscribe:1}))};
+ ws.onmessage=e=>{let d=JSON.parse(e.data);if(!d.tick)return;
+  let p=d.tick.quote.toFixed(2),last=+p.slice(-1);
+  price.textContent=p;digit.textContent=last;
+  if(!running)return;
+  counts[last]++;total++;
+  counts.forEach((c,i)=>document.getElementById('c'+i).textContent=(c/total*100).toFixed(1)+'%');
+  let ev=counts.filter((_,i)=>i%2==0).reduce((a,b)=>a+b,0);
+  even.textContent=(ev/total*100).toFixed(1)+'%';odd.textContent=((total-ev)/total*100).toFixed(1)+'%';
+  let ov=counts.slice(6).reduce((a,b)=>a+b,0),un=counts.slice(0,5).reduce((a,b)=>a+b,0);
+  over.textContent=(ov/total*100).toFixed(1)+'%';under.textContent=(un/total*100).toFixed(1)+'%';
+  signal.textContent=total<20?'Collecting ticks...':(ev/total>.55?'EVEN':ev/total<.45?'ODD':'WAIT');
+ };
+ ws.onclose=()=>{status.textContent='Reconnecting...';setTimeout(connect,3000)};
+}
+function start(){running=true;signal.textContent='Analyzing...'}
+connect();
+</script></body></html>
